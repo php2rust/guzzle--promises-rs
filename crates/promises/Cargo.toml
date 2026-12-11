@@ -1,0 +1,21 @@
+[package]
+name = "guzzle-promises"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+autotests = false
+description = "Port of guzzlehttp/promises: Promises/A+ promises with a synchronous wait and a per-thread task queue"
+
+[dependencies]
+php-value = { workspace = true }
+# Is::pending() and the other Is methods trigger symfony/deprecation-contracts
+# deprecations, as upstream requires that package.
+symfony-deprecation-contracts = { workspace = true }
+
+[lints]
+workspace = true
+
+[[test]]
+name = "main"
+path = "tests/main.rs"
