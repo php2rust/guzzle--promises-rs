@@ -21,6 +21,20 @@ documented scope.
 
 An unofficial Rust port of [guzzlehttp/promises](https://github.com/guzzle/promises) 3.2.0, Promises/A+ promises. The upstream revision is pinned in `parity/packages.tsv`; `parity/classes/` lists every upstream file and whether it is ported yet.
 
+## Status
+
+| Package | Tests | Ported | n/a | Pending |
+|---|---:|---:|---:|---:|
+| guzzlehttp/promises | 228 | 225 | 3 | 0 |
+| **Total** | 228 | 225 | 3 | 0 |
+
+The crate `guzzle-promises` (`crates/promises`) ports every class except
+`NonSerializableTrait` (n/a: the Rust types have no serialized form).
+Promise values and reasons are `php_value::Value`; callbacks are Rust
+closures (`Callback`), and a coroutine body is an `async` block that
+yields through `Co::yield_`. The task queue is one per thread. The three
+n/a tests are listed with their reasons in `parity/guzzlehttp/promises.tsv`.
+
 ## Checks
 
 There is no hosted CI. Run every gate locally, from any directory:

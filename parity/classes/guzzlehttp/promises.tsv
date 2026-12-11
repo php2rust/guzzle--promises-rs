@@ -1,19 +1,19 @@
 # guzzlehttp/promises at a201cc78db93065f891278f86eaeaa1c97c5a158: upstream file	classes	code lines	status	rust files
-src/AggregateException.php	AggregateException	12	pending	
-src/CancellationException.php	CancellationException	5	pending	
-src/Coroutine.php	Coroutine	94	pending	
-src/Create.php	Create	56	pending	
-src/Each.php	Each	48	pending	
-src/EachPromise.php	EachPromise	179	pending	
-src/FulfilledPromise.php	FulfilledPromise	63	pending	
-src/Is.php	Is	52	pending	
-src/NonSerializableTrait.php	NonSerializableTrait	13	pending	
-src/Promise.php	Promise	227	pending	
-src/PromiseInterface.php	PromiseInterface	18	pending	
-src/PromisorInterface.php	PromisorInterface	6	pending	
-src/RejectedPromise.php	RejectedPromise	66	pending	
-src/RejectionException.php	RejectionException	25	pending	
-src/State.php	State	24	pending	
-src/TaskQueue.php	TaskQueue	45	pending	
-src/TaskQueueInterface.php	TaskQueueInterface	8	pending	
-src/Utils.php	Utils	188	pending	
+src/AggregateException.php	AggregateException	12	ported	crates/promises/src/exception.rs
+src/CancellationException.php	CancellationException	5	ported	crates/promises/src/exception.rs
+src/Coroutine.php	Coroutine	94	ported	crates/promises/src/coroutine.rs
+src/Create.php	Create	56	ported	crates/promises/src/create.rs
+src/Each.php	Each	48	ported	crates/promises/src/each_promise.rs
+src/EachPromise.php	EachPromise	179	ported	crates/promises/src/each_promise.rs
+src/FulfilledPromise.php	FulfilledPromise	63	ported	crates/promises/src/settled_promise.rs
+src/Is.php	Is	52	ported	crates/promises/src/state.rs
+src/NonSerializableTrait.php	NonSerializableTrait	13	n/a: Rust promises, queues and coroutines have no serialized form, and php-value has no __serialize()/__unserialize() hook	
+src/Promise.php	Promise	227	ported	crates/promises/src/promise.rs
+src/PromiseInterface.php	PromiseInterface	18	ported	crates/promises/src/promise_interface.rs
+src/PromisorInterface.php	PromisorInterface	6	ported	crates/promises/src/promise_interface.rs
+src/RejectedPromise.php	RejectedPromise	66	ported	crates/promises/src/settled_promise.rs
+src/RejectionException.php	RejectionException	25	ported	crates/promises/src/exception.rs
+src/State.php	State	24	ported	crates/promises/src/state.rs
+src/TaskQueue.php	TaskQueue	45	ported	crates/promises/src/task_queue.rs
+src/TaskQueueInterface.php	TaskQueueInterface	8	ported	crates/promises/src/task_queue.rs
+src/Utils.php	Utils	188	ported	crates/promises/src/utils.rs
