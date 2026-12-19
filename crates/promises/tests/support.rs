@@ -176,7 +176,7 @@ pub fn invoke(callable: &Value, value: Value) {
     if let Value::Object(o) = callable
         && let Some(closure) = o.downcast_ref::<Closure>()
     {
-        closure.call(&[value]);
+        closure.call(&[value]).unwrap();
     }
 }
 

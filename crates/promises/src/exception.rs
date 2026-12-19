@@ -276,9 +276,13 @@ pub fn as_exception(value: &Value) -> Option<&Exception> {
     }
 }
 
-/// An exception that a PHP method threw ([`Thrown`]) as an exception
-/// object.
+/// An exception that a PHP method or closure threw ([`Thrown`]) as an
+/// exception object: the thrown one, or an [`Exception`] with its class,
+/// message, code and previous exceptions when it was thrown without.
 pub fn from_thrown(thrown: Thrown) -> Value {
+    if let Some(object) = thrown.object {
+        return Value::Object(object);
+    }
     let mut exception = Exception::new(&thrown.class, thrown.message).with_code(thrown.code);
     if let Some(previous) = thrown.previous {
         exception = exception.with_previous(from_thrown(*previous));
