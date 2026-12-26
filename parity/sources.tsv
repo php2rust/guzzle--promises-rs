@@ -6,6 +6,7 @@ crates/promises/src/each_promise.rs	guzzlehttp/promises	src/Each.php	a201cc78db9
 crates/promises/src/exception.rs	guzzlehttp/promises	src/RejectionException.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/src/exception.rs	guzzlehttp/promises	src/AggregateException.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/src/exception.rs	guzzlehttp/promises	src/CancellationException.php	a201cc78db93065f891278f86eaeaa1c97c5a158
+crates/promises/src/non_serializable_trait.rs	guzzlehttp/promises	src/NonSerializableTrait.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/src/promise.rs	guzzlehttp/promises	src/Promise.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/src/promise_interface.rs	guzzlehttp/promises	src/PromiseInterface.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/src/promise_interface.rs	guzzlehttp/promises	src/PromisorInterface.php	a201cc78db93065f891278f86eaeaa1c97c5a158
@@ -22,6 +23,7 @@ crates/promises/tests/create_test.rs	guzzlehttp/promises	tests/CreateTest.php	a2
 crates/promises/tests/each_promise_test.rs	guzzlehttp/promises	tests/EachPromiseTest.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/tests/each_test.rs	guzzlehttp/promises	tests/EachTest.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/tests/fulfilled_promise_test.rs	guzzlehttp/promises	tests/FulfilledPromiseTest.php	a201cc78db93065f891278f86eaeaa1c97c5a158
+crates/promises/tests/non_serializable_trait_test.rs	guzzlehttp/promises	tests/NonSerializableTraitTest.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/tests/promise_test.rs	guzzlehttp/promises	tests/PromiseTest.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/tests/rejected_promise_test.rs	guzzlehttp/promises	tests/RejectedPromiseTest.php	a201cc78db93065f891278f86eaeaa1c97c5a158
 crates/promises/tests/rejection_exception_test.rs	guzzlehttp/promises	tests/RejectionExceptionTest.php	a201cc78db93065f891278f86eaeaa1c97c5a158
