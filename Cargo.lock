@@ -83,7 +83,7 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "php2rs-compatibility-tools"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/compatibility-tools?branch=main#3aacad09a6dd8582a031df95c632cc092b045732"
+source = "git+https://github.com/php2rust/compatibility-tools?branch=main#64ae3a862ce7234a4c480b92d72293182657402c"
 dependencies = [
  "getrandom",
  "jiff",
@@ -177,99 +177,3 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[patch.unused]]
-name = "php2rs-php-fig-http-client"
-version = "0.1.0+1.0.3"
-
-[[patch.unused]]
-name = "psr-http-client"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php-http-httplug"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-php-http-httplug"
-version = "0.1.0+2.4.1"
-
-[[patch.unused]]
-name = "php2rs-php-fig-simple-cache"
-version = "0.1.0+3.0.0"
-
-[[patch.unused]]
-name = "psr-simple-cache"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-php-fig-container"
-version = "0.1.0+2.0.2"
-
-[[patch.unused]]
-name = "psr-container"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "guzzle-psr7"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-guzzle-psr7"
-version = "0.1.0+3.7.0"
-
-[[patch.unused]]
-name = "nyholm-psr7"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-nyholm-psr7"
-version = "0.1.0+1.8.3"
-
-[[patch.unused]]
-name = "guzzle"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-guzzle-guzzle"
-version = "0.1.0+8.8.1"
-
-[[patch.unused]]
-name = "php2rs-php-fig-http-factory"
-version = "0.1.0+1.1.0"
-
-[[patch.unused]]
-name = "psr-http-factory"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-php-fig-http-message"
-version = "0.1.0+2.0"
-
-[[patch.unused]]
-name = "psr-http-message"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-php-fig-cache"
-version = "0.1.0+3.0.0"
-
-[[patch.unused]]
-name = "psr-cache"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-php-fig-log"
-version = "0.1.0+3.0.2"
-
-[[patch.unused]]
-name = "psr-log"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php-http-promise"
-version = "0.1.0"
-
-[[patch.unused]]
-name = "php2rs-php-http-promise"
-version = "0.1.0+1.3.1"
