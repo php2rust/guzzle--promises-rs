@@ -14,9 +14,10 @@ use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use php_value::{PhpArray, PhpObject};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown};
 
 use crate::exception::Throws;
+use crate::non_serializable_trait;
 
 /// A task: a callable that takes no argument. It is shared, as PHP's
 /// closures are, so a cloned queue holds the same tasks.
@@ -133,6 +134,10 @@ impl PhpObject for TaskQueue {
 
     fn properties(&self) -> PhpArray {
         PhpArray::new()
+    }
+
+    fn serialize_exception(&self) -> Option<Thrown> {
+        Some(non_serializable_trait::serialize_exception(Self::CLASS))
     }
 
     fn instance_of(&self, class: &str) -> bool {

@@ -17,7 +17,7 @@ use std::any::Any;
 use std::sync::{Arc, Mutex};
 use std::{fmt, ptr};
 
-use php_value::{Object, PhpObject, Value};
+use php2rs_compatibility_tools::value::{Object, PhpObject, Value};
 
 use crate::exception::Throws;
 

@@ -2,9 +2,9 @@
 //!
 //! Upstream: guzzlehttp/promises tests/TaskQueueTest.php
 
-use guzzle_promises::task_queue::{Task, task};
-use guzzle_promises::{TaskQueue, TaskQueueInterface};
-use php_value::Value;
+use php2rs_compatibility_tools::value::Value;
+use php2rs_guzzle_promises::task_queue::{Task, task};
+use php2rs_guzzle_promises::{TaskQueue, TaskQueueInterface};
 
 use crate::support::{Shared, assert_throws, exc, message, s};
 

@@ -21,12 +21,13 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use php_value::{Object, Value};
+use php2rs_compatibility_tools::value::{Object, Value};
 
 pub mod coroutine;
 pub mod create;
 pub mod each_promise;
 pub mod exception;
+pub mod non_serializable_trait;
 pub mod promise;
 pub mod promise_interface;
 pub mod settled_promise;
@@ -37,7 +38,7 @@ pub mod utils;
 pub use coroutine::{Co, Coroutine};
 pub use each_promise::{Concurrency, Config, EachFn, EachPromise, each_fn};
 pub use exception::{Exception, Throws};
-pub use php_value::Value as PhpValue;
+pub use php2rs_compatibility_tools::value::Value as PhpValue;
 pub use promise::Promise;
 pub use promise_interface::{
     Callback, PromiseInterface, PromiseRef, PromisorInterface, State, Thunk, as_promise, callback,

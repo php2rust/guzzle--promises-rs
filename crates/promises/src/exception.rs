@@ -12,8 +12,8 @@
 use std::any::Any;
 use std::fmt;
 
-use php_value::value::new_object;
-use php_value::{PhpArray, PhpObject, PhpString, Thrown, Value, json};
+use php2rs_compatibility_tools::value::value::new_object;
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, PhpString, Thrown, Value, json};
 
 /// What a callback returns: `Ok` with its value, or `Err` with the value it
 /// threw (an exception object).
@@ -276,9 +276,13 @@ pub fn as_exception(value: &Value) -> Option<&Exception> {
     }
 }
 
-/// An exception that a PHP method threw ([`Thrown`]) as an exception
-/// object.
+/// An exception that a PHP method or closure threw ([`Thrown`]) as an
+/// exception object: the thrown one, or an [`Exception`] with its class,
+/// message, code and previous exceptions when it was thrown without.
 pub fn from_thrown(thrown: Thrown) -> Value {
+    if let Some(object) = thrown.object {
+        return Value::Object(object);
+    }
     let mut exception = Exception::new(&thrown.class, thrown.message).with_code(thrown.code);
     if let Some(previous) = thrown.previous {
         exception = exception.with_previous(from_thrown(*previous));

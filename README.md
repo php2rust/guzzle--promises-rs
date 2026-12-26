@@ -25,15 +25,17 @@ An unofficial Rust port of [guzzlehttp/promises](https://github.com/guzzle/promi
 
 | Package | Tests | Ported | n/a | Pending |
 |---|---:|---:|---:|---:|
-| guzzlehttp/promises | 228 | 225 | 3 | 0 |
-| **Total** | 228 | 225 | 3 | 0 |
+| guzzlehttp/promises | 228 | 227 | 1 | 0 |
+| **Total** | 228 | 227 | 1 | 0 |
 
-The crate `guzzle-promises` (`crates/promises`) ports every class except
-`NonSerializableTrait` (n/a: the Rust types have no serialized form).
+The crate `php2rs-guzzle-promises` (`crates/promises`) ports every class.
 Promise values and reasons are `php_value::Value`; callbacks are Rust
 closures (`Callback`), and a coroutine body is an `async` block that
-yields through `Co::yield_`. The task queue is one per thread. The three
-n/a tests are listed with their reasons in `parity/guzzlehttp/promises.tsv`.
+yields through `Co::yield_`. The task queue is one per thread. The
+n/a test has its reason in `parity/guzzlehttp/promises.tsv`.
+
+The differences from PHP, with their reasons and tests, are in
+[docs/differences.md](docs/differences.md).
 
 ## Checks
 

@@ -15,8 +15,8 @@ use std::any::Any;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::{fmt, mem};
 
-use php_value::object::Closure;
-use php_value::{Object, PhpArray, PhpObject, Value};
+use php2rs_compatibility_tools::value::object::Closure;
+use php2rs_compatibility_tools::value::{Object, PhpArray, PhpObject, Thrown, Value};
 
 use crate::exception::{self, Exception, Throws};
 use crate::promise_interface::{
@@ -24,7 +24,7 @@ use crate::promise_interface::{
     has_method, same_promise, thunk,
 };
 use crate::task_queue::task;
-use crate::{create, utils};
+use crate::{create, non_serializable_trait, utils};
 
 /// One `then()` registration: the promise it returned and its callbacks.
 #[derive(Clone)]
@@ -518,6 +518,10 @@ impl PhpObject for Promise {
 
     fn properties(&self) -> PhpArray {
         PhpArray::new()
+    }
+
+    fn serialize_exception(&self) -> Option<Thrown> {
+        Some(non_serializable_trait::serialize_exception(Self::CLASS))
     }
 
     fn instance_of(&self, class: &str) -> bool {

@@ -1,14 +1,21 @@
 [package]
-name = "guzzle-promises"
-version = "0.1.0"
+name = "php2rs-guzzle-promises"
+# This crate's own version, then the version of guzzlehttp/promises it ports.
+version = "0.1.0+3.2.0"
 edition = "2024"
 license = "MIT"
+# Not published before the owner's decision.
 publish = false
 autotests = false
-description = "Port of guzzlehttp/promises: Promises/A+ promises with a synchronous wait and a per-thread task queue"
+description = "Port of guzzlehttp/promises to Rust, with the behaviour of the PHP package"
+repository = "https://github.com/php2rust/guzzle--promises-rs"
+homepage = "https://www.php2rust.io/"
+readme = "README.md"
+keywords = ["php", "php2rust", "guzzle", "promises"]
+include = ["/src", "/README.md", "/LICENSE*"]
 
 [dependencies]
-php-value = { workspace = true }
+php2rs-compatibility-tools = { workspace = true, features = ["value"] }
 # Is::pending() and the other Is methods trigger symfony/deprecation-contracts
 # deprecations, as upstream requires that package.
 symfony-deprecation-contracts = { workspace = true }

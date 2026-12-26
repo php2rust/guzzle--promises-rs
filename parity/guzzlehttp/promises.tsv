@@ -66,8 +66,8 @@ tests/FulfilledPromiseTest.php	FulfilledPromiseTest::testReturnsNewRejectedWhenO
 tests/FulfilledPromiseTest.php	FulfilledPromiseTest::testReturnsNewRejectedWhenOnFulfilledThrowsError	ported	crates/promises/tests/fulfilled_promise_test.rs::testReturnsNewRejectedWhenOnFulfilledThrowsError
 tests/FulfilledPromiseTest.php	FulfilledPromiseTest::testReturnsSelfWhenNoOnFulfilled	ported	crates/promises/tests/fulfilled_promise_test.rs::testReturnsSelfWhenNoOnFulfilled
 tests/FulfilledPromiseTest.php	FulfilledPromiseTest::testReturnsValueWhenWaitedUpon	ported	crates/promises/tests/fulfilled_promise_test.rs::testReturnsValueWhenWaitedUpon
-tests/NonSerializableTraitTest.php	NonSerializableTraitTest::testRuntimeObjectsCannotBeSerialized	n/a: php-value's serialize() and unserialize() have no __serialize()/__unserialize() hook to throw from; the Rust promise types have no serialized form	
-tests/NonSerializableTraitTest.php	NonSerializableTraitTest::testRuntimeObjectsCannotBeUnserialized	n/a: php-value's serialize() and unserialize() have no __serialize()/__unserialize() hook to throw from; the Rust promise types have no serialized form	
+tests/NonSerializableTraitTest.php	NonSerializableTraitTest::testRuntimeObjectsCannotBeSerialized	ported	crates/promises/tests/non_serializable_trait_test.rs::testRuntimeObjectsCannotBeSerialized
+tests/NonSerializableTraitTest.php	NonSerializableTraitTest::testRuntimeObjectsCannotBeUnserialized	ported	crates/promises/tests/non_serializable_trait_test.rs::testRuntimeObjectsCannotBeUnserialized
 tests/PromiseTest.php	PromiseTest::testCanRejectWithSameValue	ported	crates/promises/tests/promise_test.rs::testCanRejectWithSameValue
 tests/PromiseTest.php	PromiseTest::testCanResolveWithSameValue	ported	crates/promises/tests/promise_test.rs::testCanResolveWithSameValue
 tests/PromiseTest.php	PromiseTest::testCanResolveWithoutValue	ported	crates/promises/tests/promise_test.rs::testCanResolveWithoutValue
