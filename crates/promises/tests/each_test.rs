@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use guzzle_promises::each_promise::{of, of_limit, of_limit_all};
-use guzzle_promises::{
+use php2rs_compatibility_tools::value::iteration::Generator;
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_guzzle_promises::each_promise::{of, of_limit, of_limit_all};
+use php2rs_guzzle_promises::{
     Concurrency, FulfilledPromise, Promise, PromiseInterface, RejectedPromise, each_fn, state,
     utils,
 };
-use php_value::iteration::Generator;
-use php_value::{PhpArray, Value};
 
 use crate::support::{Shared, ToValueRef, assert_same, assoc, field, list, s};
 

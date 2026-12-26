@@ -23,8 +23,7 @@ dependencies = [
 name = "guzzle-promises"
 version = "0.1.0"
 dependencies = [
- "php2rust-symfony-deprecation-contracts",
- "php2rust-value",
+ "php2rs-guzzle-promises",
 ]
 
 [[package]]
@@ -82,18 +81,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
-name = "php2rust-symfony-deprecation-contracts"
+name = "php2rs-compatibility-tools"
 version = "0.1.0"
-source = "git+https://github.com/php2rust/symfony--symfony-rs?branch=main#e3414fc23c5c471e6a7e581ac74521582a934b67"
-
-[[package]]
-name = "php2rust-value"
-version = "0.1.0"
-source = "git+https://github.com/php2rust/compatibility-tools?branch=main#3aebaafd6b981097909dd89b073db0b40e090801"
+source = "git+https://github.com/php2rust/compatibility-tools?branch=main#64ae3a862ce7234a4c480b92d72293182657402c"
 dependencies = [
  "getrandom",
  "jiff",
 ]
+
+[[package]]
+name = "php2rs-guzzle-promises"
+version = "0.1.0+3.2.0"
+dependencies = [
+ "php2rs-compatibility-tools",
+ "php2rs-rustfony-deprecation-contracts",
+]
+
+[[package]]
+name = "php2rs-rustfony-deprecation-contracts"
+version = "0.1.0+3.7.1"
+source = "git+https://github.com/php2rust/symfony--symfony-rs?branch=main#f0f93986097d72b06de0d734938528d60e734631"
 
 [[package]]
 name = "portable-atomic"

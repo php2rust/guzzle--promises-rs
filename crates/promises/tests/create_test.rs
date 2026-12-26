@@ -3,13 +3,16 @@
 //! Upstream: guzzlehttp/promises tests/CreateTest.php
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
-use guzzle_promises::create::{self, Iter};
-use guzzle_promises::task_queue::task;
-use guzzle_promises::{FulfilledPromise, Promise, PromiseRef, RejectedPromise, state, utils};
-use php_value::iteration::{Generator, PhpIterator};
-use php_value::object::ArrayObject;
-use php_value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_compatibility_tools::value::iteration::{Generator, PhpIterator};
+use php2rs_compatibility_tools::value::object::ArrayObject;
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_guzzle_promises::create::{self, Iter};
+use php2rs_guzzle_promises::task_queue::task;
+use php2rs_guzzle_promises::{
+    FulfilledPromise, Promise, PromiseRef, RejectedPromise, state, utils,
+};
 
 use crate::support::{
     Thennable, ToValueRef, assert_same, assert_throws, invoke, is_a, r, reason, s, same, thenable,
@@ -144,4 +147,58 @@ fn testIterForIteratesGeneratorBackedAggregate() {
         expected,
         iterator_to_array(create::iter_for(&aggregate).unwrap())
     );
+}
+
+/// An `\Iterator` that counts how many elements were read.
+#[derive(Debug)]
+struct CountingIterator(Arc<AtomicUsize>);
+
+struct Counting(i64, Arc<AtomicUsize>);
+
+impl PhpIterator for Counting {
+    fn rewind(&mut self) -> Result<(), Thrown> {
+        Ok(())
+    }
+
+    fn valid(&mut self) -> Result<bool, Thrown> {
+        Ok(self.0 < 3)
+    }
+
+    fn current(&mut self) -> Result<Value, Thrown> {
+        self.1.fetch_add(1, Ordering::SeqCst);
+        Ok(Value::Int(self.0))
+    }
+
+    fn key(&mut self) -> Result<Value, Thrown> {
+        Ok(Value::Int(self.0))
+    }
+
+    fn next(&mut self) -> Result<(), Thrown> {
+        self.0 += 1;
+        Ok(())
+    }
+}
+
+impl PhpObject for CountingIterator {
+    fn class(&self) -> &'static str {
+        "CountingIterator"
+    }
+
+    fn properties(&self) -> PhpArray {
+        PhpArray::new()
+    }
+
+    fn iterator(&self) -> Option<Result<Box<dyn PhpIterator>, Thrown>> {
+        Some(Ok(Box::new(Counting(0, Arc::clone(&self.0)))))
+    }
+}
+
+/// PHP reads one element at a time; the port does that for a generator only.
+#[test]
+fn an_iterator_object_is_read_at_once() {
+    let read = Arc::new(AtomicUsize::new(0));
+    let object = Value::new_object(CountingIterator(Arc::clone(&read)));
+    let iterator = create::iter_for(&object).unwrap();
+    assert_eq!(3, read.load(Ordering::SeqCst));
+    assert_eq!(3, iterator_to_array(iterator).len());
 }

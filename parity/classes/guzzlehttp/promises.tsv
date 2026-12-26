@@ -7,7 +7,7 @@ src/Each.php	Each	48	ported	crates/promises/src/each_promise.rs
 src/EachPromise.php	EachPromise	179	ported	crates/promises/src/each_promise.rs
 src/FulfilledPromise.php	FulfilledPromise	63	ported	crates/promises/src/settled_promise.rs
 src/Is.php	Is	52	ported	crates/promises/src/state.rs
-src/NonSerializableTrait.php	NonSerializableTrait	13	n/a: Rust promises, queues and coroutines have no serialized form, and php-value has no __serialize()/__unserialize() hook	
+src/NonSerializableTrait.php	NonSerializableTrait	13	ported	crates/promises/src/non_serializable_trait.rs
 src/Promise.php	Promise	227	ported	crates/promises/src/promise.rs
 src/PromiseInterface.php	PromiseInterface	18	ported	crates/promises/src/promise_interface.rs
 src/PromisorInterface.php	PromisorInterface	6	ported	crates/promises/src/promise_interface.rs

@@ -4,16 +4,17 @@
 
 use std::sync::Arc;
 
-use guzzle_promises::exception::{
+use php2rs_compatibility_tools::value as php_value;
+use php2rs_compatibility_tools::value::iteration::Generator;
+use php2rs_compatibility_tools::value::object::ArrayIterator;
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Value};
+use php2rs_guzzle_promises::exception::{
     AGGREGATE_EXCEPTION, CANCELLATION_EXCEPTION, REJECTION_EXCEPTION,
 };
-use guzzle_promises::{
+use php2rs_guzzle_promises::{
     Concurrency, Coroutine, Exception, FulfilledPromise, Promise, PromiseInterface, PromiseRef,
     RejectedPromise, State, Throws, callback, exception, state, utils,
 };
-use php_value::iteration::Generator;
-use php_value::object::ArrayIterator;
-use php_value::{PhpArray, PhpObject, Value};
 
 use crate::support::{
     Shared, ToValueRef, assert_same, assert_throws, assoc, concat, exc, field, int, list, message,
@@ -1117,7 +1118,7 @@ fn testCanYieldFinalPendingPromise() {
 
 /// `try { yield $a; } catch (\Exception $e) { yield $b; try { yield $c;
 /// yield $d; } catch (\Exception $e) { yield $e1; ... } }`.
-async fn nested(co: guzzle_promises::Co, p: Vec<Value>) -> Throws<()> {
+async fn nested(co: php2rs_guzzle_promises::Co, p: Vec<Value>) -> Throws<()> {
     match co.yield_(p[0].clone()).await {
         Ok(_) => Ok(()),
         Err(e) if !instance_of(&e, "Exception") => Err(e),

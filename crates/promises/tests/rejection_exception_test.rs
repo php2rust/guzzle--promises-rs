@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
-use guzzle_promises::Exception;
-use php_value::Value;
+use php2rs_compatibility_tools::value::Value;
+use php2rs_guzzle_promises::Exception;
 
 use crate::support::{Thing1, Thing2, assert_same};
 

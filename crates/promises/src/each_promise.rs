@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError};
 use std::{fmt, mem};
 
-use php_value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
 
 use crate::create::{self, Iter};
 use crate::exception::{self, Throws};
@@ -26,7 +26,7 @@ use crate::promise_interface::{
     PromiseInterface, PromiseRef, PromisorInterface, State, callback, thunk,
 };
 use crate::task_queue::task;
-use crate::utils;
+use crate::{non_serializable_trait, utils};
 
 /// A `fulfilled` or `rejected` callback of [`EachPromise`]: it gets the
 /// value or reason, the iterator key and the aggregate promise.
@@ -195,6 +195,10 @@ impl PhpObject for EachPromise {
 
     fn properties(&self) -> PhpArray {
         PhpArray::new()
+    }
+
+    fn serialize_exception(&self) -> Option<Thrown> {
+        Some(non_serializable_trait::serialize_exception(Self::CLASS))
     }
 
     fn instance_of(&self, class: &str) -> bool {

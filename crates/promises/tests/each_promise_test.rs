@@ -5,13 +5,13 @@
 use std::iter;
 use std::sync::Arc;
 
-use guzzle_promises::{
+use php2rs_compatibility_tools::value::iteration::Generator;
+use php2rs_compatibility_tools::value::object::ArrayIterator;
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_guzzle_promises::{
     Concurrency, Config, EachFn, EachPromise, FulfilledPromise, Promise, PromiseInterface,
     PromiseRef, PromisorInterface, RejectedPromise, callback, each_fn, exception, state, utils,
 };
-use php_value::iteration::Generator;
-use php_value::object::ArrayIterator;
-use php_value::{PhpArray, PhpObject, Thrown, Value};
 
 use crate::support::{
     Shared, ToValueRef, assert_same, assert_throws, int, list, message, s, same, store, waiting,

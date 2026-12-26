@@ -2,8 +2,8 @@
 //!
 //! Upstream: guzzlehttp/promises tests/RejectedPromiseTest.php
 
-use guzzle_promises::{Promise, PromiseRef, RejectedPromise, callback, state, utils};
-use php_value::Value;
+use php2rs_compatibility_tools::value::Value;
+use php2rs_guzzle_promises::{Promise, PromiseRef, RejectedPromise, callback, state, utils};
 
 use crate::support::{
     Shared, ToValueRef, assert_same, assert_throws, concat, exc, message, s, same, store, throws,

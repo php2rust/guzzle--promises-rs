@@ -5,11 +5,11 @@
 use std::fmt;
 use std::sync::Arc;
 
-use guzzle_promises::{
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Value};
+use php2rs_guzzle_promises::{
     Callback, Coroutine, FulfilledPromise, Promise, PromiseInterface, PromiseRef, RejectedPromise,
     State, Throws, callback, utils,
 };
-use php_value::{PhpArray, PhpObject, Value};
 
 use crate::support::{Shared, ToValueRef, assert_same, cancelling, exc, int, s, waiting};
 

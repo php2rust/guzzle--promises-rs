@@ -2,8 +2,8 @@
 //!
 //! Upstream: guzzlehttp/promises tests/AggregateExceptionTest.php
 
-use guzzle_promises::Exception;
-use php_value::{PhpArray, Value};
+use php2rs_compatibility_tools::value::{PhpArray, Value};
+use php2rs_guzzle_promises::Exception;
 
 use crate::support::{assert_same, s};
 

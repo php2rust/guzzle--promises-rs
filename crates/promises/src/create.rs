@@ -3,9 +3,9 @@
 //!
 //! Upstream: guzzlehttp/promises src/Create.php
 
-use php_value::iteration::{Generator, PairsIterator, PhpIterator};
-use php_value::object::Closure;
-use php_value::{PhpObject, Value};
+use php2rs_compatibility_tools::value::iteration::{Generator, PairsIterator, PhpIterator};
+use php2rs_compatibility_tools::value::object::Closure;
+use php2rs_compatibility_tools::value::{PhpObject, Value};
 
 use crate::exception::{self, Exception, Throws};
 use crate::promise::Promise;

@@ -8,12 +8,13 @@
 use std::sync::{Arc, Mutex, Weak};
 use std::{fmt, ptr};
 
-use guzzle_promises::exception::{self, Exception};
-use guzzle_promises::{
+use php2rs_compatibility_tools::value as php_value;
+use php2rs_compatibility_tools::value::object::Closure;
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, PhpString, Thrown, Value};
+use php2rs_guzzle_promises::exception::{self, Exception};
+use php2rs_guzzle_promises::{
     Callback, Promise, PromiseInterface, PromiseRef, State, Throws, callback, register_promise_type,
 };
-use php_value::object::Closure;
-use php_value::{PhpArray, PhpObject, PhpString, Thrown, Value};
 
 /// A PHP string value.
 pub fn s(text: &str) -> Value {
@@ -176,7 +177,7 @@ pub fn invoke(callable: &Value, value: Value) {
     if let Value::Object(o) = callable
         && let Some(closure) = o.downcast_ref::<Closure>()
     {
-        closure.call(&[value]);
+        closure.call(&[value]).unwrap();
     }
 }
 

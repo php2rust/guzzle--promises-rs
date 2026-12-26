@@ -4,13 +4,13 @@
 
 use std::sync::Arc;
 
-use guzzle_promises::exception::{self, CANCELLATION_EXCEPTION, REJECTION_EXCEPTION};
-use guzzle_promises::task_queue::task;
-use guzzle_promises::{
+use php2rs_compatibility_tools::value::{Thrown, Value};
+use php2rs_guzzle_promises::exception::{self, CANCELLATION_EXCEPTION, REJECTION_EXCEPTION};
+use php2rs_guzzle_promises::task_queue::task;
+use php2rs_guzzle_promises::{
     Callback, FulfilledPromise, Promise, PromiseInterface, PromiseRef, RejectedPromise, callback,
     state, utils,
 };
-use php_value::{Thrown, Value};
 
 use crate::support::{
     NotPromiseInstance, Shared, Thennable, ToValueRef, assert_same, assert_strings, assert_throws,

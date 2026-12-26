@@ -2,8 +2,8 @@
 //!
 //! Upstream: guzzlehttp/promises tests/StateTest.php
 
-use guzzle_promises::{FulfilledPromise, Promise, RejectedPromise, state};
-use php_value::Value;
+use php2rs_compatibility_tools::value::Value;
+use php2rs_guzzle_promises::{FulfilledPromise, Promise, RejectedPromise, state};
 
 #[test]
 fn testKnowsIfFulfilled() {

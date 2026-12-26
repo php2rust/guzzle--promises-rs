@@ -20,6 +20,7 @@ mod create_test;
 mod each_promise_test;
 mod each_test;
 mod fulfilled_promise_test;
+mod non_serializable_trait_test;
 mod promise_test;
 mod rejected_promise_test;
 mod rejection_exception_test;

@@ -20,14 +20,14 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, TryLockError, Weak};
 use std::task::{Context, Poll, Waker};
 
-use php_value::{PhpArray, PhpObject, Thrown, Value};
+use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
 
-use crate::create;
 use crate::exception::{self, Throws};
 use crate::promise::Promise;
 use crate::promise_interface::{
     Callback, PROMISE_INTERFACE, PromiseInterface, PromiseRef, State, callback, thunk,
 };
+use crate::{create, non_serializable_trait};
 
 /// The values that pass between a generator body and its driver.
 #[derive(Default)]
@@ -374,6 +374,10 @@ impl PhpObject for Coroutine {
 
     fn properties(&self) -> PhpArray {
         PhpArray::new()
+    }
+
+    fn serialize_exception(&self) -> Option<Thrown> {
+        Some(non_serializable_trait::serialize_exception(Self::CLASS))
     }
 
     fn instance_of(&self, class: &str) -> bool {

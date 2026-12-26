@@ -1,0 +1,13 @@
+[package]
+name = "guzzle-promises"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+description = "The old name of php2rs-guzzle-promises; use that crate instead"
+
+[dependencies]
+php2rs-guzzle-promises = { path = "../crates/promises", default-features = false }
+
+[lints]
+workspace = true
