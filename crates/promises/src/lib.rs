@@ -1,4 +1,4 @@
-//! Port of guzzlehttp/promises 3.2.0: Promises/A+ promises with a
+//! Port of guzzlehttp/promises 3.3.0: Promises/A+ promises with a
 //! synchronous `wait()`, a per-thread task queue, and helpers over
 //! iterables of promises.
 //!

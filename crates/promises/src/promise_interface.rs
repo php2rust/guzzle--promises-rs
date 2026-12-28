@@ -96,8 +96,9 @@ pub trait PromiseInterface: PhpObject {
     /// `reject($reason)`.
     fn reject(&self, reason: Value) -> Throws<()>;
 
-    /// `cancel()`.
-    fn cancel(&self);
+    /// `cancel()`: throws when the cancel function fails after it settled
+    /// the promise.
+    fn cancel(&self) -> Throws<()>;
 
     /// `wait($unwrap)`: waits until the promise completes and gives its
     /// value (`null` without unwrap); a rejection throws.

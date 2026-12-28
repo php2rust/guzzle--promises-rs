@@ -1,7 +1,7 @@
 [package]
 name = "php2rs-guzzle-promises"
 # This crate's own version, then the version of guzzlehttp/promises it ports.
-version = "0.1.0+3.2.0"
+version = "0.1.0+3.3.0"
 edition = "2024"
 license = "MIT"
 # Not published before the owner's decision.

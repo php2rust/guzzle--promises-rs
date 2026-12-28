@@ -25,7 +25,7 @@ fn testThrowsReasonWhenWaitedUpon() {
 #[test]
 fn testCannotCancel() {
     let p = rejected(s("foo"));
-    p.cancel();
+    p.cancel().unwrap();
     assert!(state::is_rejected(&*p));
 }
 
@@ -119,7 +119,7 @@ fn testIgnoresResultOfOnRejectedThatCancelsItsPromise() {
         None,
         Some(callback(move |_| {
             if let Some(p2) = inner.get() {
-                p2.cancel();
+                p2.cancel().unwrap();
             }
             Ok(s("b"))
         })),

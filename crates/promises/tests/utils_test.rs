@@ -2,6 +2,7 @@
 //!
 //! Upstream: guzzlehttp/promises tests/UtilsTest.php
 
+use std::iter;
 use std::sync::Arc;
 
 use php2rs_compatibility_tools::value as php_value;
@@ -17,8 +18,8 @@ use php2rs_guzzle_promises::{
 };
 
 use crate::support::{
-    Shared, ToValueRef, assert_same, assert_throws, assoc, concat, exc, field, int, list, message,
-    r, reason, s, store, waiting,
+    Shared, ToValueRef, assert_same, assert_throws, assoc, concat, exc, field, int, invoke, list,
+    message, r, reason, s, store, thenable, waiting,
 };
 
 /// `['state' => $state, $key => $value]`.
@@ -785,7 +786,7 @@ fn testInspectPreservesRejectionExceptionAsReason() {
 #[test]
 fn testInspectPreservesCancellationExceptionAsReason() {
     let promise = Promise::pending();
-    promise.cancel();
+    promise.cancel().unwrap();
 
     let result = utils::inspect(&r(&promise));
 
@@ -1275,7 +1276,7 @@ fn testIgnoresResultOfTaskThatCancelsItsPromise() {
     let inner = p_ref.clone();
     let p = utils::task(move || {
         if let Some(p) = inner.get() {
-            p.cancel();
+            p.cancel().unwrap();
         }
         Ok(s("a"))
     });
@@ -1290,7 +1291,7 @@ fn testCanManuallySettleTaskQueueGeneratedPromises() {
     let p2 = utils::task(|| Ok(s("b")));
     let p3 = utils::task(|| Ok(s("c")));
 
-    p1.cancel();
+    p1.cancel().unwrap();
     p2.resolve(s("b2")).unwrap();
 
     let results = utils::inspect_all(&list([p1.to_value(), p2.to_value(), p3.to_value()])).unwrap();
@@ -1313,4 +1314,78 @@ fn testCanManuallySettleTaskQueueGeneratedPromises() {
         &Value::Array(result(1)),
     );
     assert_same(&ins("fulfilled", "value", s("c")), &Value::Array(result(2)));
+}
+
+#[test]
+fn testSomeAggregatesInInputOrderWithUnsortedKeys() {
+    let a = Promise::pending();
+    let b = Promise::pending();
+    let c = Promise::pending();
+    let d = utils::some(
+        2,
+        &assoc(&[
+            ("z", a.to_value_ref()),
+            ("y", b.to_value_ref()),
+            ("x", c.to_value_ref()),
+        ]),
+    )
+    .unwrap();
+    c.resolve(s("c")).unwrap();
+    a.resolve(s("a")).unwrap();
+    b.resolve(s("b")).unwrap();
+    let result = Shared::new(Value::Null);
+    d.then(Some(store(&result)), None);
+    utils::queue().run().unwrap();
+    assert_same(&list([s("a"), s("c")]), &result.get());
+}
+
+#[test]
+fn testSomeAggregatesInInputOrderWhenAThenableRunsTheQueue() {
+    let b = thenable(|on_fulfilled, _| {
+        utils::queue().run().unwrap();
+        invoke(&on_fulfilled, s("b"));
+        Ok(())
+    });
+    let c = Promise::pending();
+    let a = RejectedPromise::new(s("a")).unwrap();
+    let d = utils::some(2, &list([a.to_value(), b, c.to_value_ref()])).unwrap();
+    c.resolve(s("c")).unwrap();
+    assert_same(&list([s("b"), s("c")]), &d.wait(true).unwrap());
+}
+
+#[test]
+fn testSomeAggregatesWinnersWithRepeatedKeys() {
+    // yield from ['a', 'b']; yield from ['c', 'd'];
+    let items = [(0, "a"), (1, "b"), (0, "c"), (1, "d")];
+    let generator = Generator::object(
+        items
+            .into_iter()
+            .map(|(key, value)| Ok((int(key), s(value)))),
+    );
+    let d = utils::some(3, &generator).unwrap();
+    let result = Shared::new(Value::Null);
+    d.then(Some(store(&result)), None);
+    utils::queue().run().unwrap();
+    assert_same(&list([s("a"), s("b"), s("c")]), &result.get());
+}
+
+// testSomeIncludesValuesAddedBeforeWaiting is not ported: an iterator
+// object that is no generator is read when it is given (No. 3 of
+// docs/differences.md).
+
+#[test]
+fn testSomeFulfillsWithEmptyArrayForZeroCountWithoutIterating() {
+    let started = Shared::new(false);
+    let body = started.clone();
+    let mut items = iter::once(s("a"));
+    let generator = Generator::object(iter::from_fn(move || {
+        body.set(true);
+        items.next().map(|item| Ok((int(0), item)))
+    }));
+    let d = utils::some(0, &generator).unwrap();
+    let result = Shared::new(Value::Null);
+    d.then(Some(store(&result)), None);
+    utils::queue().run().unwrap();
+    assert_same(&list([]), &result.get());
+    assert!(!started.get());
 }

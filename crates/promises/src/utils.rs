@@ -11,13 +11,16 @@
 use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
-use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Value};
+use php2rs_compatibility_tools::value::iteration::PhpIterator;
+use php2rs_compatibility_tools::value::{Key, PhpArray, PhpString, Thrown, Value};
 
-use crate::create;
-use crate::each_promise::{self, Concurrency, each_fn};
+use crate::create::{self, Iter};
+use crate::each_promise::{self, Concurrency, Config, EachPromise, each_fn};
 use crate::exception::{self, Exception, Throws};
 use crate::promise::Promise;
-use crate::promise_interface::{PromiseInterface, PromiseRef, State, as_promise, callback, thunk};
+use crate::promise_interface::{
+    PromiseInterface, PromiseRef, PromisorInterface, State, as_promise, callback, thunk,
+};
 use crate::task_queue::{self, TaskQueue, TaskQueueInterface};
 
 /// The task queue of this thread.
@@ -275,17 +278,56 @@ pub fn all(
     ))
 }
 
+/// `keyByPosition($promises)`: the items under their positions, so that
+/// neither unsorted nor repeated keys change the order or the number of
+/// the winners.
+struct ByPosition {
+    inner: Iter,
+    position: i64,
+}
+
+impl PhpIterator for ByPosition {
+    fn current(&mut self) -> Result<Value, Thrown> {
+        self.inner.current()
+    }
+
+    fn key(&mut self) -> Result<Value, Thrown> {
+        Ok(Value::Int(self.position))
+    }
+
+    fn next(&mut self) -> Result<(), Thrown> {
+        self.position += 1;
+        self.inner.next()
+    }
+
+    fn rewind(&mut self) -> Result<(), Thrown> {
+        self.inner.rewind()
+    }
+
+    fn valid(&mut self) -> Result<bool, Thrown> {
+        self.inner.valid()
+    }
+}
+
 /// `Utils::some($count, $promises)`: a promise fulfilled with the first
-/// `count` values (sorted by key, then listed), rejected with an
+/// `count` values (in the order of the input), rejected with an
 /// `AggregateException` when too few fulfill.
 pub fn some(count: usize, promises: &Value) -> Throws<PromiseRef> {
+    let promises: Iter = match count {
+        0 => create::iter_for(&Value::Array(PhpArray::new()))?,
+        1 => create::iter_for(promises)?,
+        _ => Box::new(ByPosition {
+            inner: create::iter_for(promises)?,
+            position: 0,
+        }),
+    };
     let results = results();
     let rejections: Results = Arc::new(Mutex::new(PhpArray::new()));
     let fulfilled = Arc::clone(&results);
     let rejected = Arc::clone(&rejections);
-    let promise = each_promise::of(
-        promises,
-        Some(each_fn(move |value, idx, p| {
+    let config = Config {
+        concurrency: None,
+        fulfilled: Some(each_fn(move |value, idx, p| {
             if p.get_state() != State::Pending {
                 return Ok(());
             }
@@ -301,14 +343,14 @@ pub fn some(count: usize, promises: &Value) -> Throws<PromiseRef> {
             }
             Ok(())
         })),
-        Some(each_fn(move |reason, _, _| {
+        rejected: Some(each_fn(move |reason, _, _| {
             if let Ok(mut r) = rejected.lock() {
                 let _ = r.push(reason);
             }
             Ok(())
         })),
-        None,
-    )?;
+    };
+    let promise = EachPromise::with_key_first(promises, config).promise();
     Ok(promise.then(
         Some(callback(move |_| {
             let sorted = take_sorted(&results);

@@ -24,7 +24,7 @@ fn testReturnsValueWhenWaitedUpon() {
 fn testCannotCancel() {
     let p = fulfilled(s("foo"));
     assert!(state::is_fulfilled(&*p));
-    p.cancel();
+    p.cancel().unwrap();
     assert_same(&s("foo"), &p.wait(true).unwrap());
 }
 
@@ -117,7 +117,7 @@ fn testIgnoresResultOfOnFulfilledThatCancelsItsPromise() {
     let p2 = p.then(
         Some(callback(move |_| {
             if let Some(p2) = inner.get() {
-                p2.cancel();
+                p2.cancel().unwrap();
             }
             Ok(s("b"))
         })),

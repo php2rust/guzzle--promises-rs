@@ -13,7 +13,7 @@
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
-use std::{fmt, mem};
+use std::{fmt, iter, mem};
 
 use php2rs_compatibility_tools::value::object::Closure;
 use php2rs_compatibility_tools::value::{Object, PhpArray, PhpObject, Thrown, Value};
@@ -34,12 +34,51 @@ struct Handler {
     on_rejected: Option<Callback>,
 }
 
+/// `$waitList`: the promises before a promise in its chain, the last one
+/// first. The promises of a chain share their lists, so that a long chain
+/// needs memory in proportion to its length.
+struct WaitList {
+    promise: Arc<Promise>,
+    before: Option<Arc<Self>>,
+}
+
+impl WaitList {
+    /// The promises, the first one of the chain first.
+    fn promises(&self) -> Vec<Arc<Promise>> {
+        let mut promises: Vec<Arc<Promise>> =
+            iter::successors(Some(self), |list| list.before.as_deref())
+                .map(|list| Arc::clone(&list.promise))
+                .collect();
+        promises.reverse();
+        promises
+    }
+}
+
+impl Drop for WaitList {
+    /// Drops the lists before this one in a loop: a chain may be longer
+    /// than the stack is deep.
+    fn drop(&mut self) {
+        let mut before = self.before.take();
+        while let Some(mut list) = before.and_then(Arc::into_inner) {
+            before = list.before.take();
+        }
+    }
+}
+
+/// `$cancelFn`.
+enum CancelFn {
+    /// The function given to the constructor.
+    Function(Thunk),
+    /// The promise whose `then()` returned this one.
+    Parent(Arc<Promise>),
+}
+
 struct Inner {
     state: State,
     result: Value,
-    cancel_fn: Option<Thunk>,
+    cancel_fn: Option<CancelFn>,
     wait_fn: Option<Thunk>,
-    wait_list: Option<Vec<Arc<Promise>>>,
+    wait_list: Option<Arc<WaitList>>,
     handlers_before: Option<Vec<Handler>>,
     handlers: Option<Vec<Handler>>,
 }
@@ -64,6 +103,10 @@ impl Promise {
 
     /// `new Promise($waitFn, $cancelFn)`.
     pub fn new(wait_fn: Option<Thunk>, cancel_fn: Option<Thunk>) -> Arc<Self> {
+        Self::with_cancel(wait_fn, cancel_fn.map(CancelFn::Function))
+    }
+
+    fn with_cancel(wait_fn: Option<Thunk>, cancel_fn: Option<CancelFn>) -> Arc<Self> {
         Arc::new_cyclic(|this| Self {
             this: this.clone(),
             inner: Mutex::new(Inner {
@@ -96,7 +139,7 @@ impl Promise {
             });
             let cancel_fn = cancel_fn.map(|f| {
                 let this = this.clone();
-                thunk(move || this.upgrade().map_or(Ok(()), |p| f(&p)))
+                CancelFn::Function(thunk(move || this.upgrade().map_or(Ok(()), |p| f(&p))))
             });
             Self {
                 this: this.clone(),
@@ -270,6 +313,21 @@ impl Promise {
         }
     }
 
+    /// Rejects a cancelled promise: with what its cancel function threw,
+    /// or because it was cancelled.
+    fn finish_cancel(&self, failure: Option<Value>) -> Throws<()> {
+        if let Some(reason) = failure {
+            self.reject(reason)?;
+        }
+        // Reject the promise only if it wasn't rejected in a then callback.
+        if self.get_state() == State::Pending {
+            self.reject(
+                Exception::cancellation(Value::from("Promise has been cancelled")).into_value(),
+            )?;
+        }
+        Ok(())
+    }
+
     fn wait_if_pending(&self) -> Throws<()> {
         let (has_wait_fn, has_wait_list) = {
             let inner = self.lock();
@@ -319,8 +377,8 @@ impl Promise {
     }
 
     fn invoke_wait_list(&self) -> Throws<()> {
-        let wait_list = self.lock().wait_list.take().unwrap_or_default();
-        for promise in wait_list {
+        let wait_list = self.lock().wait_list.take();
+        for promise in wait_list.map_or_else(Vec::new, |list| list.promises()) {
             let mut current = promise;
             let result = loop {
                 current.wait_if_pending()?;
@@ -409,13 +467,7 @@ impl PromiseInterface for Promise {
             let mut inner = self.lock();
             if inner.state == State::Pending {
                 let this = self.arc();
-                let cancel = this.clone().map(|this| {
-                    thunk(move || {
-                        this.cancel();
-                        Ok(())
-                    })
-                });
-                let p = Self::new(None, cancel);
+                let p = Self::with_cancel(None, this.clone().map(CancelFn::Parent));
                 if let Some(handlers) = inner.handlers.as_mut() {
                     handlers.push(Handler {
                         promise: Arc::clone(&p),
@@ -423,22 +475,17 @@ impl PromiseInterface for Promise {
                         on_rejected,
                     });
                 }
-                let mut wait_list = inner.wait_list.clone().unwrap_or_default();
-                wait_list.extend(this);
-                p.lock().wait_list = Some(wait_list);
+                let before = inner.wait_list.clone();
+                p.lock().wait_list = this.map(|promise| Arc::new(WaitList { promise, before }));
                 return p;
             }
             (inner.state, inner.result.clone())
         };
 
         match state {
-            // Return a fulfilled promise and immediately invoke any
-            // callbacks.
             (State::Fulfilled, result) => {
                 create::promise_for(result).then(on_fulfilled, on_rejected)
             }
-            // It's either cancelled or rejected, so return a rejected
-            // promise and immediately invoke any callbacks.
             (_, result) => {
                 let rejection = create::rejection_for(result);
                 match on_rejected {
@@ -461,29 +508,34 @@ impl PromiseInterface for Promise {
         self.settle(State::Rejected, reason)
     }
 
-    fn cancel(&self) {
-        let cancel_fn = {
-            let mut inner = self.lock();
-            if inner.state != State::Pending {
-                return;
+    fn cancel(&self) -> Throws<()> {
+        // A loop, not a recursion: a chain may be longer than the stack is
+        // deep.
+        let mut chain = Vec::new();
+        let mut failure = None;
+        let mut next = self.arc();
+        while let Some(promise) = next.take() {
+            let cancel_fn = {
+                let mut inner = promise.lock();
+                if inner.state != State::Pending {
+                    break;
+                }
+                inner.wait_fn = None;
+                inner.wait_list = None;
+                inner.cancel_fn.take()
+            };
+            chain.push(promise);
+            match cancel_fn {
+                Some(CancelFn::Parent(parent)) => next = Some(parent),
+                Some(CancelFn::Function(f)) => failure = f().err(),
+                None => {}
             }
-            inner.wait_fn = None;
-            inner.wait_list = None;
-            inner.cancel_fn.take()
-        };
-
-        if let Some(cancel_fn) = cancel_fn
-            && let Err(e) = cancel_fn()
-        {
-            let _ = self.reject(e);
         }
 
-        // Reject the promise only if it wasn't rejected in a then callback.
-        if self.get_state() == State::Pending {
-            let _ = self.reject(
-                Exception::cancellation(Value::from("Promise has been cancelled")).into_value(),
-            );
+        while let Some(promise) = chain.pop() {
+            failure = promise.finish_cancel(failure.take()).err();
         }
+        failure.map_or(Ok(()), Err)
     }
 
     fn wait(&self, unwrap: bool) -> Throws<Value> {

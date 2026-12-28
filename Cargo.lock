@@ -91,7 +91,7 @@ dependencies = [
 
 [[package]]
 name = "php2rs-guzzle-promises"
-version = "0.1.0+3.2.0"
+version = "0.1.0+3.3.0"
 dependencies = [
  "php2rs-compatibility-tools",
  "php2rs-rustfony-deprecation-contracts",
