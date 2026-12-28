@@ -3,15 +3,17 @@
 //! Upstream: guzzlehttp/promises tests/CoroutineTest.php
 
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Value};
 use php2rs_guzzle_promises::{
     Callback, Coroutine, FulfilledPromise, Promise, PromiseInterface, PromiseRef, RejectedPromise,
-    State, Throws, callback, utils,
+    State, Throws, callback, register_promise_type, utils,
 };
 
-use crate::support::{Shared, ToValueRef, assert_same, cancelling, exc, int, s, waiting};
+use crate::support::{
+    Shared, ToValueRef, assert_same, assert_throws, cancelling, exc, int, s, waiting,
+};
 
 /// `$this->createMock(PromiseInterface::class)`: records each call as
 /// the method name and its arguments.
@@ -82,8 +84,9 @@ impl PromiseInterface for MockPromise {
         Ok(())
     }
 
-    fn cancel(&self) {
+    fn cancel(&self) -> Throws<()> {
         self.record("cancel", vec![]);
+        Ok(())
     }
 
     fn wait(&self, unwrap: bool) -> Throws<Value> {
@@ -185,7 +188,7 @@ fn testShouldCancelResultPromiseAndOutsideCurrentPromise() {
     coroutine.replace_result(Arc::clone(&result) as PromiseRef);
     coroutine.replace_current_promise(Some(Arc::clone(&current_promise) as PromiseRef));
 
-    coroutine.cancel();
+    coroutine.cancel().unwrap();
 
     result.assert_called_once_with("cancel", &[]);
     current_promise.assert_called_once_with("cancel", &[]);
@@ -207,7 +210,8 @@ fn testCancelsCurrentPromiseWhenChainedPromiseIsCancelled() {
 
     coroutine
         .then(Some(callback(|_| Ok(Value::Null))), None)
-        .cancel();
+        .cancel()
+        .unwrap();
 
     assert!(called.get());
     assert_eq!(State::Rejected, promise.get_state());
@@ -225,7 +229,7 @@ fn testCurrentPromiseIsResetToNullAfterFulfilledCoroutine() {
 
     assert!(coroutine.current_promise().is_none());
 
-    coroutine.cancel();
+    coroutine.cancel().unwrap();
 
     assert_eq!(State::Fulfilled, coroutine.get_state());
 }
@@ -241,7 +245,7 @@ fn testCurrentPromiseIsResetToNullAfterRejectedCoroutine() {
 
     assert!(coroutine.current_promise().is_none());
 
-    coroutine.cancel();
+    coroutine.cancel().unwrap();
 
     assert_eq!(State::Rejected, coroutine.get_state());
 }
@@ -285,4 +289,112 @@ fn testWaitShouldHandleIntermediateErrors() {
         }));
 
     assert_same(&int(3), &promise.wait(true).unwrap());
+}
+
+/// A promise whose `then()` gives itself, and that counts its
+/// cancellations.
+struct SelfPromise {
+    this: Weak<Self>,
+    cancelled: Shared<i64>,
+}
+
+impl fmt::Debug for SelfPromise {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SelfPromise")
+    }
+}
+
+impl PromiseInterface for SelfPromise {
+    fn then(&self, _on_fulfilled: Option<Callback>, _on_rejected: Option<Callback>) -> PromiseRef {
+        self.this.upgrade().unwrap()
+    }
+
+    fn otherwise(&self, _on_rejected: Callback) -> PromiseRef {
+        self.then(None, None)
+    }
+
+    fn get_state(&self) -> State {
+        State::Pending
+    }
+
+    fn resolve(&self, _value: Value) -> Throws<()> {
+        Ok(())
+    }
+
+    fn reject(&self, _reason: Value) -> Throws<()> {
+        Ok(())
+    }
+
+    fn cancel(&self) -> Throws<()> {
+        self.cancelled.update(|n| *n += 1);
+        Ok(())
+    }
+
+    fn wait(&self, _unwrap: bool) -> Throws<Value> {
+        Ok(Value::Null)
+    }
+
+    fn to_value(&self) -> Value {
+        Value::Object(self.this.upgrade().unwrap())
+    }
+}
+
+impl PhpObject for SelfPromise {
+    fn class(&self) -> &'static str {
+        "Mock_PromiseInterface"
+    }
+
+    fn properties(&self) -> PhpArray {
+        PhpArray::new()
+    }
+
+    fn instance_of(&self, class: &str) -> bool {
+        class.trim_start_matches('\\') == "GuzzleHttp\\Promise\\PromiseInterface"
+    }
+}
+
+#[test]
+fn testCancelsCurrentPromiseOnce() {
+    register_promise_type::<SelfPromise>();
+    let cancelled = Shared::new(0);
+    let promise = Arc::new_cyclic(|this| SelfPromise {
+        this: this.clone(),
+        cancelled: cancelled.clone(),
+    });
+    let value = promise.to_value();
+    let coroutine = Coroutine::of(move |co| async move {
+        co.yield_(value).await?;
+        Ok(())
+    });
+
+    coroutine.cancel().unwrap();
+
+    assert_eq!(State::Rejected, coroutine.get_state());
+    assert_eq!(1, cancelled.get());
+    assert_throws(
+        coroutine.wait(true),
+        "GuzzleHttp\\Promise\\CancellationException",
+        "",
+    );
+}
+
+#[test]
+fn testCancelsPromiseYieldedDuringCancellation() {
+    let promise = cancelling(|p| {
+        p.reject(s("cancelled"))?;
+        utils::queue().run()
+    });
+    let next = Promise::pending();
+    let (first, second) = (promise.to_value_ref(), next.to_value_ref());
+    let coroutine = Coroutine::of(move |co| async move {
+        if co.yield_(first).await.is_err() {
+            co.yield_(second).await?;
+        }
+        Ok(())
+    });
+
+    coroutine.cancel().unwrap();
+
+    assert_eq!(State::Rejected, next.get_state());
+    assert_eq!(State::Rejected, coroutine.get_state());
 }

@@ -10,11 +10,13 @@ use php2rs_compatibility_tools::value::object::ArrayIterator;
 use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
 use php2rs_guzzle_promises::{
     Concurrency, Config, EachFn, EachPromise, FulfilledPromise, Promise, PromiseInterface,
-    PromiseRef, PromisorInterface, RejectedPromise, callback, each_fn, exception, state, utils,
+    PromiseRef, PromisorInterface, RejectedPromise, Throws, callback, each_fn, exception, state,
+    utils,
 };
 
 use crate::support::{
-    Shared, ToValueRef, assert_same, assert_throws, int, list, message, s, same, store, waiting,
+    Shared, ToValueRef, assert_same, assert_throws, exc, int, invoke, list, message, s, same,
+    store, thenable, waiting,
 };
 
 /// `createSelfResolvingPromise($value)`.
@@ -364,7 +366,7 @@ fn testCanBeCancelled() {
         config(
             None,
             Some(each_fn(|_, _, aggregate| {
-                aggregate.cancel();
+                aggregate.cancel().unwrap();
                 Ok(())
             })),
             Some(each_fn(move |_, _, _| {
@@ -820,4 +822,285 @@ fn testAdmitsNothingAfterTheConcurrencyCallableSettlesTheAggregate() {
         &aggregate.get().unwrap().wait(true).unwrap(),
     );
     assert_eq!(1, produced.get());
+}
+
+/// A callback that throws a `RuntimeException`.
+fn fail_with(error: &Value) -> EachFn {
+    let error = error.clone();
+    each_fn(move |_, _, _| Err(error.clone()))
+}
+
+/// The reason that `$aggregate->otherwise()` sees when the queue runs.
+fn observed_reason(aggregate: &PromiseRef) -> Value {
+    let observed = Shared::new(Value::Null);
+    aggregate.otherwise(store(&observed));
+    utils::queue().run().unwrap();
+    observed.get()
+}
+
+/// What `$aggregate->wait()` throws: a `RuntimeException`'s message.
+fn wait_message(each: &EachPromise) -> String {
+    let e = assert_throws(each.promise().wait(true), "RuntimeException", "");
+    message(&e)
+}
+
+#[test]
+fn testShrinkingWindowDoesNotSkipTheNextItem() {
+    let limit = Shared::new(2);
+    let seen = Shared::default();
+    let (current, shrink, called) = (limit.clone(), limit, seen.clone());
+    let each = each(
+        &list([int(1), int(2), int(3)]),
+        config(
+            Some(Concurrency::dynamic(move |_| Ok(current.get()))),
+            Some(each_fn(move |value, _, _| {
+                called.push(value);
+                shrink.set(1);
+                Ok(())
+            })),
+            None,
+        ),
+    );
+
+    each.promise().wait(true).unwrap();
+    assert_same(&list([int(1), int(2), int(3)]), &list(seen.get()));
+}
+
+#[test]
+fn testQueuedCallbackFailureRejectsTheAggregate() {
+    // callbackFailureProvider: fulfilled, rejected.
+    let rejected = RejectedPromise::new(s("failed")).unwrap().to_value();
+    for first in [int(1), rejected] {
+        let error = exc("RuntimeException", "callback failed");
+        let aggregate = each(
+            &list([first]),
+            config(None, Some(fail_with(&error)), Some(fail_with(&error))),
+        )
+        .promise();
+        assert_same(&error, &observed_reason(&aggregate));
+    }
+}
+
+/// `throw new \RuntimeException('failed for '.$value)`.
+fn fail_for_value() -> EachFn {
+    each_fn(|value, _, _| {
+        let Value::String(value) = value else {
+            panic!("a string value");
+        };
+        let text = format!("failed for {}", value.to_string_lossy());
+        Err(exc("RuntimeException", &text))
+    })
+}
+
+#[test]
+fn testWaitThrowsTheFirstCallbackFailure() {
+    // The callback for b is queued first: a only settles when waited on.
+    let a = create_self_resolving_promise(s("a"));
+    let each = each(
+        &list([a.to_value_ref(), s("b")]),
+        config(None, Some(fail_for_value()), None),
+    );
+
+    assert_eq!("failed for b", wait_message(&each));
+}
+
+#[test]
+fn testWaitThrowsTheCallbackFailureWhenAThenableRunsTheQueue() {
+    let thenable = thenable(|on_fulfilled, _| {
+        utils::queue().run().unwrap();
+        invoke(&on_fulfilled, s("b"));
+        Ok(())
+    });
+    let calls = Shared::new(0);
+    let each = each(
+        &list([s("a"), thenable]),
+        config(
+            Some(Concurrency::dynamic(move |_| {
+                calls.update(|n| *n += 1);
+                Ok(if calls.get() > 1 { 2 } else { 0 })
+            })),
+            Some(fail_for_value()),
+            None,
+        ),
+    );
+
+    assert_eq!("failed for a", wait_message(&each));
+}
+
+#[test]
+fn testWaitThrowsACallbackFailureThatFollowsFulfilment() {
+    let each = each(
+        &list([int(1)]),
+        config(
+            None,
+            Some(each_fn(|_, _, aggregate| {
+                aggregate.resolve(Value::Null)?;
+                Err(exc("RuntimeException", "callback failed"))
+            })),
+            None,
+        ),
+    );
+
+    assert_eq!("callback failed", wait_message(&each));
+}
+
+#[test]
+fn testRefillFailureReachesTheAggregateWhenTheQueueRuns() {
+    let error = exc("RuntimeException", "concurrency failed");
+    let calls = Shared::new(0);
+    let thrown = error.clone();
+    let aggregate = each(
+        &list([int(1), int(2)]),
+        config(
+            Some(Concurrency::dynamic(move |_| {
+                calls.update(|n| *n += 1);
+                if calls.get() == 2 {
+                    return Err(thrown.clone());
+                }
+                Ok(1)
+            })),
+            None,
+            None,
+        ),
+    )
+    .promise();
+
+    assert_same(&error, &observed_reason(&aggregate));
+}
+
+/// `new EachPromise([1], ['concurrency' => ...])` whose callable gets the
+/// promise itself and the number of the call.
+fn each_with_itself(
+    concurrency: impl Fn(&PromiseRef, i64) -> Throws<i64> + Send + Sync + 'static,
+) -> Arc<EachPromise> {
+    let this: Shared<Option<Arc<EachPromise>>> = Shared::default();
+    let calls = Shared::new(0);
+    let inner = this.clone();
+    let each = Arc::new(each(
+        &list([int(1)]),
+        config(
+            Some(Concurrency::dynamic(move |_| {
+                calls.update(|n| *n += 1);
+                concurrency(&inner.get().unwrap().promise(), calls.get())
+            })),
+            None,
+            None,
+        ),
+    ));
+    this.set(Some(Arc::clone(&each)));
+    each
+}
+
+#[test]
+fn testRefillFailureAfterRejectionKeepsTheFirstReason() {
+    let each = each_with_itself(|promise, _| {
+        promise.reject(exc("RuntimeException", "first"))?;
+        Err(exc("RuntimeException", "second"))
+    });
+
+    assert_eq!("first", wait_message(&each));
+}
+
+#[test]
+fn testWaitThrowsARefillFailureThatFollowsFulfilment() {
+    let each = each_with_itself(|promise, call| {
+        if call == 1 {
+            return Ok(0);
+        }
+        promise.resolve(Value::Null)?;
+        Err(exc("RuntimeException", "concurrency failed"))
+    });
+
+    assert_eq!("concurrency failed", wait_message(&each));
+}
+
+#[test]
+fn testIteratorFailureAfterEarlySettlementKeepsTheResult() {
+    let iterator = generator(|n| match n {
+        0 => Some(Ok(auto(0, int(1)))),
+        1 => {
+            utils::queue().run().unwrap();
+            Some(Err(Thrown::new("RuntimeException", "late failure", 0)))
+        }
+        _ => None,
+    });
+
+    let each = each(
+        &iterator,
+        config(
+            None,
+            Some(each_fn(|_, _, aggregate| aggregate.resolve(s("done")))),
+            None,
+        ),
+    );
+
+    assert_same(&s("done"), &each.promise().wait(true).unwrap());
+}
+
+#[test]
+fn testKeepsTheResultWhenSettledWhileTheIteratorAdvances() {
+    let in_flight = Promise::pending();
+    let iterator = generator(move |n| match n {
+        0 => Some(Ok(auto(
+            0,
+            FulfilledPromise::new(s("a")).unwrap().to_value(),
+        ))),
+        1 => Some(Ok(auto(1, in_flight.to_value_ref()))),
+        2 => {
+            in_flight.resolve(s("b")).unwrap();
+            utils::queue().run().unwrap();
+            Some(Ok(auto(2, s("c"))))
+        }
+        _ => None,
+    });
+
+    let each = each(
+        &iterator,
+        config(
+            Some(Concurrency::Limit(2)),
+            Some(each_fn(|value, _, aggregate| {
+                if value.identical(&s("b")) {
+                    aggregate.resolve(s("done"))?;
+                }
+                Ok(())
+            })),
+            None,
+        ),
+    );
+
+    assert_same(&s("done"), &each.promise().wait(true).unwrap());
+}
+
+#[test]
+fn testAdmitsNothingAfterTheAggregateSettlesWhileTheIteratorAdvances() {
+    let produced = Shared::default();
+    let pending = Promise::pending();
+
+    let yielded = produced.clone();
+    let iterator = generator(move |n| {
+        if n > 0 {
+            utils::queue().run().unwrap();
+        }
+        let value = s(["a", "b", "c", "d"].get(n)?);
+        yielded.push(value.clone());
+        Some(Ok(auto(n, value)))
+    });
+
+    let result = pending.to_value_ref();
+    let each = each(
+        &iterator,
+        config(
+            None,
+            Some(each_fn(move |_, _, aggregate| {
+                aggregate.resolve(result.clone())
+            })),
+            None,
+        ),
+    );
+
+    let aggregate = each.promise();
+    pending.resolve(s("done")).unwrap();
+
+    assert_same(&s("done"), &aggregate.wait(true).unwrap());
+    assert_same(&list([s("a"), s("b")]), &list(produced.get()));
 }

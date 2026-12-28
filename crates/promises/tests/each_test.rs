@@ -12,7 +12,9 @@ use php2rs_guzzle_promises::{
     utils,
 };
 
-use crate::support::{Shared, ToValueRef, assert_same, assoc, field, list, s};
+use crate::support::{
+    Shared, ToValueRef, assert_same, assert_throws, assoc, exc, field, list, message, s,
+};
 
 #[test]
 fn testCallsEachLimit() {
@@ -106,4 +108,21 @@ fn testEachLimitAllRejectsOnFailure() {
 
     let result = utils::inspect(&aggregate);
     assert_same(&s("b"), &field(&result, "reason"));
+}
+
+#[test]
+fn testEachLimitAllWaitThrowsTheFirstFailure() {
+    let a = Promise::pending();
+    let b = Promise::pending();
+    let aggregate = of_limit_all(
+        &list([a.to_value_ref(), b.to_value_ref()]),
+        Concurrency::Limit(2),
+        None,
+    )
+    .unwrap();
+    b.reject(exc("UnexpectedValueException", "b")).unwrap();
+    a.reject(exc("RuntimeException", "a")).unwrap();
+
+    let e = assert_throws(aggregate.wait(true), "UnexpectedValueException", "");
+    assert_eq!("b", message(&e));
 }

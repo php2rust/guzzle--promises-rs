@@ -154,7 +154,9 @@ impl PromiseInterface for FulfilledPromise {
         ))
     }
 
-    fn cancel(&self) {}
+    fn cancel(&self) -> Throws<()> {
+        Ok(())
+    }
 
     fn wait(&self, unwrap: bool) -> Throws<Value> {
         Ok(if unwrap {
@@ -204,7 +206,9 @@ impl PromiseInterface for RejectedPromise {
         Ok(())
     }
 
-    fn cancel(&self) {}
+    fn cancel(&self) -> Throws<()> {
+        Ok(())
+    }
 
     fn wait(&self, unwrap: bool) -> Throws<Value> {
         if unwrap {

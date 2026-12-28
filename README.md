@@ -19,7 +19,7 @@ they are not intended to be installed in an existing PHP application as
 package substitutes. Supported behavior is limited to each project's
 documented scope.
 
-An unofficial Rust port of [guzzlehttp/promises](https://github.com/guzzle/promises) 3.2.0, Promises/A+ promises. The upstream revision is pinned in `parity/packages.tsv`; `parity/classes/` lists every upstream file and whether it is ported yet.
+An unofficial Rust port of [guzzlehttp/promises](https://github.com/guzzle/promises) 3.3.0, Promises/A+ promises. The upstream revision is pinned in `parity/packages.tsv`; `parity/classes/` lists every upstream file and whether it is ported yet.
 
 ## Status
 

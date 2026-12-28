@@ -240,14 +240,14 @@ fn testWaitsOnAPromiseChainEvenWhenNotUnwrapped() {
 fn testCannotCancelNonPending() {
     let p = Promise::pending();
     p.resolve(s("foo")).unwrap();
-    p.cancel();
+    p.cancel().unwrap();
     assert!(state::is_fulfilled(&*p));
 }
 
 #[test]
 fn testCancelsPromiseWhenNoCancelFunction() {
     let p = Promise::pending();
-    p.cancel();
+    p.cancel().unwrap();
     assert!(state::is_rejected(&*p));
     assert_throws(p.wait(true), CANCELLATION_EXCEPTION, "");
 }
@@ -256,7 +256,7 @@ fn testCancelsPromiseWhenNoCancelFunction() {
 fn testCancelsPromiseWithCancelFunction() {
     let called = Shared::new(false);
     let p = cancel_flag(&called);
-    p.cancel();
+    p.cancel().unwrap();
     assert!(state::is_rejected(&*p));
     assert!(called.get());
 }
@@ -268,7 +268,7 @@ fn testCancelsUppermostPendingPromise() {
     let p2 = p1.then(Some(returns(Value::Null)), None);
     let p3 = p2.then(Some(returns(Value::Null)), None);
     let p4 = p3.then(Some(returns(Value::Null)), None);
-    p3.cancel();
+    p3.cancel().unwrap();
     assert!(state::is_rejected(&*p1));
     assert!(state::is_rejected(&*p2));
     assert!(state::is_rejected(&*p3));
@@ -291,7 +291,7 @@ fn testCancelsChildPromises() {
     let p3 = cancel_flag(&called3);
     let p4 = p2.then(Some(returns(p3.to_value_ref())), None);
     let p5 = p4.then(Some(callback(|_| panic!("fail"))), None);
-    p4.cancel();
+    p4.cancel().unwrap();
     assert!(state::is_pending(&*p1));
     assert!(state::is_rejected(&*p2));
     assert!(state::is_pending(&*p3));
@@ -310,7 +310,7 @@ fn testIgnoresResultOfHandlerThatCancelsItsPromise() {
     let p2 = p1.then(
         Some(callback(move |_| {
             if let Some(p2) = inner.get() {
-                p2.cancel();
+                p2.cancel().unwrap();
             }
             Ok(s("foo"))
         })),
@@ -350,7 +350,7 @@ fn testRejectsPromiseWhenCancelFails() {
         inner.set(true);
         Err(exc("Exception", "e"))
     });
-    p.cancel();
+    p.cancel().unwrap();
     assert!(state::is_rejected(&*p));
     assert!(called.get());
     let e = assert_throws(p.wait(true), "Exception", "");
@@ -651,7 +651,7 @@ fn testDoesNotForwardRejectedPromise() {
     let res: Shared<Vec<Value>> = Shared::default();
     let p = Promise::pending();
     let p2 = Promise::pending();
-    p2.cancel();
+    p2.cancel().unwrap();
     let inner = res.clone();
     p2.then(
         Some(callback(move |v| {
@@ -917,4 +917,78 @@ fn testRepeatedWaitRejected() {
         exception_count += 1;
     }
     assert_eq!(2, exception_count);
+}
+
+// testKeepsWaitListsShortInChainOfPromises is not ported: it reads the
+// nested arrays that PHP uses. Here the promises of a chain share one list.
+
+#[test]
+fn testWaitsOnEveryPromiseInChainOfPromises() {
+    let waited: Shared<Vec<Value>> = Shared::default();
+    let first = Promise::pending();
+    let mut p = r(&first);
+    let mut chain = vec![r(&first)];
+    for _ in 0..2000 {
+        p = p.then(None, None);
+        chain.push(p.clone());
+    }
+    chain.pop();
+    for (i, promise) in (0..).zip(&chain) {
+        let waited = waited.clone();
+        let inner = waiting(move |inner| {
+            waited.push(int(i));
+            inner.resolve(int(i))
+        });
+        promise.resolve(inner.to_value_ref()).unwrap();
+    }
+
+    assert_same(&int(1999), &p.wait(true).unwrap());
+    assert_same(&list((0..2000).map(int)), &list(waited.get()));
+}
+
+// testCancelsParentThatOverridesCancel is not ported: no Rust type extends
+// `Promise`.
+
+#[test]
+fn testDoesNotGrowStackWhenCancellingChainOfPromises() {
+    // A chain that would overflow the stack if cancel() called itself.
+    let called = Shared::new(false);
+    let mut p = r(&cancel_flag(&called));
+    for _ in 0..100_000 {
+        p = p.then(None, None);
+    }
+    p.cancel().unwrap();
+    assert!(called.get());
+    assert!(state::is_rejected(&*p));
+}
+
+/// A promise whose cancel function fulfills it, and then throws.
+fn settles_and_throws() -> Arc<Promise> {
+    cancelling(|p| {
+        p.resolve(s("foo"))?;
+        Err(exc("Exception", "e"))
+    })
+}
+
+#[test]
+fn testRejectsChildWhenCancelFunctionThrowsAfterSettling() {
+    let p1 = settles_and_throws();
+    let p2 = p1.then(None, None);
+    p2.cancel().unwrap();
+    assert_same(&s("foo"), &p1.wait(true).unwrap());
+
+    assert_throws(
+        p2.wait(true),
+        "LogicException",
+        "Cannot change a fulfilled promise to rejected",
+    );
+}
+
+#[test]
+fn testThrowsWhenCancelFunctionThrowsAfterSettling() {
+    assert_throws(
+        settles_and_throws().cancel(),
+        "LogicException",
+        "Cannot change a fulfilled promise to rejected",
+    );
 }

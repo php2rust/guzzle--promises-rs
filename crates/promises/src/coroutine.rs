@@ -25,7 +25,7 @@ use php2rs_compatibility_tools::value::{PhpArray, PhpObject, Thrown, Value};
 use crate::exception::{self, Throws};
 use crate::promise::Promise;
 use crate::promise_interface::{
-    Callback, PROMISE_INTERFACE, PromiseInterface, PromiseRef, State, callback, thunk,
+    Callback, PROMISE_INTERFACE, PromiseInterface, PromiseRef, State, callback, same_promise, thunk,
 };
 use crate::{create, non_serializable_trait};
 
@@ -207,7 +207,7 @@ impl Coroutine {
                 let this = this.clone();
                 thunk(move || {
                     if let Some(current) = this.upgrade().and_then(|c| c.current()) {
-                        current.cancel();
+                        current.cancel()?;
                     }
                     Ok(())
                 })
@@ -349,11 +349,17 @@ impl PromiseInterface for Coroutine {
         self.result().reject(reason)
     }
 
-    fn cancel(&self) {
+    fn cancel(&self) -> Throws<()> {
         if let Some(current) = self.current() {
-            current.cancel();
+            current.cancel()?;
+            let mut promise = lock(&self.current_promise);
+            if promise.as_ref().is_some_and(|p| same_promise(p, &current)) {
+                // Keep the result's cancel function from cancelling it
+                // again.
+                *promise = None;
+            }
         }
-        self.result().cancel();
+        self.result().cancel()
     }
 
     fn wait(&self, unwrap: bool) -> Throws<Value> {

@@ -1,6 +1,6 @@
 # guzzlehttp/promises
 
-A port of `guzzlehttp/promises` 3.2.0 (`a201cc78`). MIT; guzzlehttp/promises copyright Michael Dowling, Graham Campbell,
+A port of `guzzlehttp/promises` 3.3.0 (`04fb1646`). MIT; guzzlehttp/promises copyright Michael Dowling, Graham Campbell,
 Tobias Nyholm and Tobias Schultze. Unofficial, not affiliated with
 or endorsed by the Guzzle project.
 

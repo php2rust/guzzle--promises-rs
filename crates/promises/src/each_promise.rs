@@ -83,6 +83,9 @@ struct EachState {
     on_rejected: Option<EachFn>,
     aggregate: Option<Arc<Promise>>,
     lock: IterLock,
+    /// `$currentDeferred`: whether the iterator already moved to an item
+    /// that was not admitted.
+    current_deferred: bool,
 }
 
 /// `$mutex` and `$stepWhileLocked`: whether the iterator is moving, and
@@ -100,6 +103,10 @@ enum IterLock {
 struct Shared {
     state: Mutex<EachState>,
     iterable: Mutex<Option<Iter>>,
+    /// Whether the key of an item is read before its promise is made.
+    /// Making the promise of a thenable can run code that advances the
+    /// iterator.
+    key_first: bool,
 }
 
 /// `GuzzleHttp\Promise\EachPromise`: a promise that iterates over a list of
@@ -133,6 +140,16 @@ impl EachPromise {
 
     /// `new EachPromise($iterator, $config)` over an iterator.
     pub fn from_iter(iterable: Iter, config: Config) -> Self {
+        Self::create(iterable, config, false)
+    }
+
+    /// As [`Self::from_iter()`], but the key of an item is the one that the
+    /// iterator had when the item was read.
+    pub(crate) fn with_key_first(iterable: Iter, config: Config) -> Self {
+        Self::create(iterable, config, true)
+    }
+
+    fn create(iterable: Iter, config: Config, key_first: bool) -> Self {
         let shared = Arc::new(Shared {
             state: Mutex::new(EachState {
                 pending: Some(BTreeMap::new()),
@@ -142,8 +159,10 @@ impl EachPromise {
                 on_rejected: config.rejected,
                 aggregate: None,
                 lock: IterLock::Free,
+                current_deferred: false,
             }),
             iterable: Mutex::new(Some(iterable)),
+            key_first,
         });
         Self { shared }
     }
@@ -222,6 +241,11 @@ impl Shared {
         self.state().aggregate.clone()
     }
 
+    fn aggregate_rejected(&self) -> bool {
+        self.aggregate()
+            .is_some_and(|a| a.get_state() == State::Rejected)
+    }
+
     fn aggregate_settled(&self) -> bool {
         self.aggregate()
             .is_none_or(|a| a.get_state() != State::Pending)
@@ -276,7 +300,9 @@ impl Shared {
             }
             Ok::<(), Value>(())
         })();
-        if let Err(e) = result {
+        if let Err(e) = result
+            && !this.aggregate_rejected()
+        {
             let _ = aggregate.reject(e);
         }
         aggregate
@@ -346,7 +372,11 @@ impl Shared {
                 }
             }
             // Refill and re-sweep; give up only when nothing remains.
-            Self::refill_pending(self)?;
+            if let Err(e) = Self::refill_pending(self)
+                && !self.aggregate_rejected()
+            {
+                return Err(e);
+            }
             let empty = self.state().pending.as_ref().is_none_or(BTreeMap::is_empty);
             if self.aggregate_settled() || empty {
                 return Ok(());
@@ -400,12 +430,15 @@ impl Shared {
     }
 
     fn add_pending(this: &Arc<Self>) -> Throws<bool> {
+        this.state().current_deferred = false;
         if !this.valid()? {
             return Ok(false);
         }
+        let read_key = || Ok::<_, Value>(this.with_iter(|i| i.key())?.unwrap_or_default());
         let current = this.with_iter(|i| i.current())?.unwrap_or_default();
+        let first_key = this.key_first.then(read_key).transpose()?;
         let promise = create::promise_for(current);
-        let key = this.with_iter(|i| i.key())?.unwrap_or_default();
+        let key = first_key.map_or_else(read_key, Ok)?;
 
         // Iterable keys may not be unique, so we use a counter to guarantee
         // uniqueness.
@@ -420,28 +453,14 @@ impl Shared {
             let this = Arc::clone(this);
             let key = key.clone();
             callback(move |value| {
-                let (f, aggregate) = {
-                    let state = this.state();
-                    (state.on_fulfilled.clone(), state.aggregate.clone())
-                };
-                if let (Some(f), Some(aggregate)) = (f, aggregate) {
-                    f(value, key.clone(), aggregate)?;
-                }
-                Self::step(&this, idx)?;
+                Self::step(&this, idx, key.clone(), value, State::Fulfilled)?;
                 Ok(Value::Null)
             })
         };
         let on_rejected = {
             let this = Arc::clone(this);
             callback(move |reason| {
-                let (f, aggregate) = {
-                    let state = this.state();
-                    (state.on_rejected.clone(), state.aggregate.clone())
-                };
-                if let (Some(f), Some(aggregate)) = (f, aggregate) {
-                    f(reason, key.clone(), aggregate)?;
-                }
-                Self::step(&this, idx)?;
+                Self::step(&this, idx, key.clone(), reason, State::Rejected)?;
                 Ok(Value::Null)
             })
         };
@@ -465,8 +484,15 @@ impl Shared {
         }
 
         let moved = self.with_iter(|i| i.next());
-        let skipped =
-            mem::replace(&mut self.state().lock, IterLock::Free) == IterLock::SteppedWhileLocked;
+        let skipped = {
+            let mut state = self.state();
+            state.current_deferred |= moved.is_ok();
+            mem::replace(&mut state.lock, IterLock::Free) == IterLock::SteppedWhileLocked
+        };
+        // Advancing can settle the aggregate; admit nothing more.
+        if self.aggregate_settled() {
+            return Ok(false);
+        }
         if let Err(e) = moved {
             if let Some(aggregate) = self.aggregate() {
                 aggregate.reject(e)?;
@@ -475,13 +501,46 @@ impl Shared {
         }
 
         // Run the completion check that locked steps skipped.
-        if skipped && !self.aggregate_settled() {
+        if skipped {
             self.check_if_finished()?;
         }
         Ok(true)
     }
 
-    fn step(this: &Arc<Self>, idx: usize) -> Throws<()> {
+    /// `step($idx, $key, $value, $fulfilled)`: `state` is what the item
+    /// became.
+    fn step(this: &Arc<Self>, idx: usize, key: Value, value: Value, state: State) -> Throws<()> {
+        let Err(e) = Self::run_step(this, idx, key, value, state) else {
+            return Ok(());
+        };
+        match this.aggregate() {
+            Some(aggregate) if aggregate.get_state() == State::Pending => aggregate.reject(e),
+            // Only an earlier failure may hide this one.
+            Some(aggregate) if aggregate.get_state() == State::Rejected => Ok(()),
+            _ => Err(e),
+        }
+    }
+
+    fn run_step(
+        this: &Arc<Self>,
+        idx: usize,
+        key: Value,
+        value: Value,
+        state: State,
+    ) -> Throws<()> {
+        let (callback, aggregate) = {
+            let each = this.state();
+            let callback = if state == State::Fulfilled {
+                each.on_fulfilled.clone()
+            } else {
+                each.on_rejected.clone()
+            };
+            (callback, each.aggregate.clone())
+        };
+        if let (Some(callback), Some(aggregate)) = (callback, aggregate) {
+            callback(value, key, aggregate)?;
+        }
+
         // If the promise was already resolved, then ignore this step.
         if this.aggregate_settled() {
             return Ok(());
@@ -494,7 +553,8 @@ impl Shared {
         // Only refill pending promises if we are not locked, preventing the
         // EachPromise to recursively invoke the provided iterator, which
         // cause a fatal error: "Cannot resume an already running generator"
-        if this.advance_iterator()? && !this.check_if_finished()? {
+        let deferred = this.state().current_deferred;
+        if (deferred || this.advance_iterator()?) && !this.check_if_finished()? {
             // Add more pending promises if possible.
             Self::refill_pending(this)?;
         }
@@ -555,6 +615,11 @@ pub fn of_limit_all(
         iterable,
         concurrency,
         on_fulfilled,
-        Some(each_fn(|reason, _idx, aggregate| aggregate.reject(reason))),
+        Some(each_fn(|reason, _idx, aggregate| {
+            if aggregate.get_state() == State::Pending {
+                aggregate.reject(reason)?;
+            }
+            Ok(())
+        })),
     )
 }

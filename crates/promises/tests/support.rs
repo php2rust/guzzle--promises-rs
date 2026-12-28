@@ -302,7 +302,9 @@ impl PromiseInterface for NotPromiseInstance {
         self.next_promise.reject(reason)
     }
 
-    fn cancel(&self) {}
+    fn cancel(&self) -> Throws<()> {
+        Ok(())
+    }
 
     fn wait(&self, _unwrap: bool) -> Throws<Value> {
         Ok(Value::Null)
